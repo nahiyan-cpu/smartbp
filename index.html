@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VitalsFlow Pro | Advanced Blood Pressure Analytics</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        medical: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        },
+                        bp: {
+                            normal: '#10b981',
+                            elevated: '#f59e0b',
+                            stage1: '#f97316',
+                            stage2: '#ef4444',
+                            crisis: '#7f1d1d'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .auth-bg { background: linear-gradient(135deg, #0c4a6e 0%, #111827 100%); }
+        .hidden-element { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900 z-50 flex flex-col justify-center items-center text-white">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-sky-500 mb-4"></div>
+        <p class="text-lg font-semibold tracking-wide">Initializing VitalsFlow Engine...</p>
+    </div>
+
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <div id="authScreen" class="auth-bg min-h-screen flex items-center justify-center p-4 hidden-element">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden p-8 border border-slate-200 dark:border-slate-700 transition-all">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 mb-4">
+                    <i class="fa-solid fa-heart-pulse text-3xl animate-pulse"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight" id="authTitle">Welcome to VitalsFlow Pro</h1>
+                <p class="text-slate-500 dark:text-slate-400 text-sm mt-1" id="authSubtitle">Sign in to track your cardiovascular clinical metrics</p>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuthSubmit(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Email Address</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-envelope"></i></span>
+                            <input type="email" id="authEmail" required class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="doctor@vitalsflow.com">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Password</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-lock"></i></span>
+                            <input type="password" id="authPassword" required minlength="6" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="••••••••">
+                        </div>
+                    </div>
+                    <button type="submit" id="authSubmitBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-medium py-3 rounded-lg shadow-lg hover:shadow-sky-500/20 transition-all flex justify-center items-center gap-2">
+                        <span>Sign In</span><i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </form>
+
+            <div class="mt-6 text-center border-t border-slate-100 dark:border-slate-700 pt-4">
+                <p class="text-sm text-slate-500 dark:text-slate-400">
+                    <span id="authToggleText">Don't have a commercial account?</span>
+                    <button type="button" id="authToggleBtn" onclick="toggleAuthMode()" class="text-sky-600 dark:text-sky-400 font-semibold hover:underline focus:outline-none ml-1">Create Account</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboardScreen" class="hidden-element flex flex-col min-h-screen">
+        <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-40 transition-colors">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-sky-600 flex items-center justify-center text-white font-bold text-xl shadow-md">
+                        <i class="fa-solid fa-wave-square"></i>
+                    </div>
+                    <div>
+                        <span class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">VitalsFlow</span>
+                        <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md uppercase border border-amber-500/20">Enterprise</span>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all" title="Toggle Theme">
+                        <i id="themeIcon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <div class="hidden sm:flex flex-col text-right">
+                        <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Active Patient</span>
+                        <span id="userDisplayEmail" class="text-sm font-semibold text-slate-700 dark:text-slate-200">user@vitalsflow.com</span>
+                    </div>
+                    <button onclick="handleLogout()" class="flex items-center gap-2 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200/60 dark:border-red-900/50 px-4 py-2 rounded-lg font-medium text-sm hover:bg-red-100 dark:hover:bg-red-950/60 transition-all">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i><span class="hidden md:inline">Sign Out</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-6">
+                    <div class="border-b border-slate-100 dark:border-slate-700 pb-3 flex items-center justify-between">
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-heart text-red-500"></i> Record Medical Metrics
+                        </h2>
+                        <span class="text-xs text-slate-400 font-mono" id="formActionState">NEW ENTRY</span>
+                    </div>
+
+                    <form id="bpEntryForm" onsubmit="handleEntrySubmit(event)" class="space-y-4">
+                        <input type="hidden" id="entryId" value="">
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Systolic (mmHg)</label>
+                                <input type="number" id="inputSystolic" required min="50" max="250" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none font-bold text-lg text-center" placeholder="120">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Diastolic (mmHg)</label>
+                                <input type="number" id="inputDiastolic" required min="30" max="150" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none font-bold text-lg text-center" placeholder="80">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Pulse Rate (BPM)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-heartbeat"></i></span>
+                                <input type="number" id="inputPulse" required min="30" max="220" class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="72">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Timestamp</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-calendar-day"></i></span>
+                                <input type="datetime-local" id="inputTimestamp" required class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Observation Label / Tag</label>
+                            <select id="inputTag" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm">
+                                <option value="General">General / Baseline</option>
+                                <option value="Morning">Morning (Waking Up)</option>
+                                <option value="Night">Night (Bedtime)</option>
+                                <option value="Post-Workout">Post-Workout</option>
+                                <option value="Pre-Medication">Pre-Medication</option>
+                                <option value="Post-Medication">Post-Medication</option>
+                                <option value="Stressed">Stressed State</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Clinical Notes</label>
+                            <textarea id="inputNotes" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm resize-none" placeholder="Add custom notes, context or symptoms..."></textarea>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="button" id="cancelEditBtn" onclick="resetEntryForm()" class="hidden-element flex-1 py-2.5 rounded-lg font-medium text-sm border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all">
+                                Cancel
+                            </button>
+                            <button type="submit" id="submitFormBtn" class="flex-2 w-full bg-sky-600 hover:bg-sky-700 text-white font-medium py-2.5 rounded-lg shadow-md hover:shadow-sky-500/10 transition-all text-sm">
+                                Save Session Entry
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 flex flex-col gap-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Avg Systolic</p>
+                                <h3 id="statAvgSys" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-red-50 dark:bg-red-950/30 text-red-500 flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-up-long"></i></div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Avg Diastolic</p>
+                                <h3 id="statAvgDia" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/30 text-blue-500 flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-down-long"></i></div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Avg Pulse</p>
+                                <h3 id="statAvgPulse" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-500 flex items-center justify-center text-lg"><i class="fa-solid fa-heartbeat"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 flex-grow">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">Hemodynamic Longitudinal Trend</h2>
+                            <span class="text-xs text-slate-400 bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-full">AHA Standard Compliant</span>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="vitalsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex flex-wrap gap-4 items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-slate-900 dark:text-white">Interoperability Panel:</span>
+                    <p class="text-xs text-slate-400">Export formats or import backup batches seamlessly.</p>
+                </div>
+                <div class="flex items-center flex-wrap gap-2">
+                    <button onclick="exportToPDF()" class="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 font-semibold px-3 py-2 rounded-lg transition-all">
+                        <i class="fa-solid fa-file-pdf text-red-500 text-sm"></i> Export Clinical PDF
+                    </button>
+                    <button onclick="exportToCSV()" class="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 font-semibold px-3 py-2 rounded-lg transition-all">
+                        <i class="fa-solid fa-file-csv text-emerald-500 text-sm"></i> Export CSV
+                    </button>
+                    <label class="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 font-semibold px-3 py-2 rounded-lg cursor-pointer transition-all">
+                        <i class="fa-solid fa-file-import text-blue-500 text-sm"></i> Import CSV
+                        <input type="file" id="csvFileInput" accept=".csv" onchange="importFromCSV(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Patient Record Ledger</h2>
+                    <span id="recordCountBadge" class="text-xs bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 font-bold px-2.5 py-1 rounded-full">0 Records Found</span>
+                </div>
+                
+                <div class="overflow-x-auto w-full">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 dark:bg-slate-900 text-slate-400 text-[11px] font-bold tracking-wider uppercase border-b border-slate-100 dark:border-slate-700">
+                                <th class="py-4 px-6">Timestamp / Date</th>
+                                <th class="py-4 px-6 text-center">Pressure (mmHg)</th>
+                                <th class="py-4 px-6 text-center">Pulse (BPM)</th>
+                                <th class="py-4 px-6">AHA Classification Status</th>
+                                <th class="py-4 px-6">Tag / Label</th>
+                                <th class="py-4 px-6">Clinical Observation Notes</th>
+                                <th class="py-4 px-6 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vitalsTableBody" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
+                            </tbody>
+                    </table>
+                </div>
+                
+                <div id="tableEmptyState" class="p-12 text-center hidden-element">
+                    <div class="text-slate-300 dark:text-slate-600 text-5xl mb-3"><i class="fa-solid fa-folder-open"></i></div>
+                    <p class="text-slate-500 dark:text-slate-400 font-medium">No real-time diagnostic entry records found</p>
+                    <p class="text-xs text-slate-400 mt-1">Populate metrics above to begin processing real-time charts.</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="pdfReportWorkspace" class="hidden-element p-8 text-slate-900 bg-white" style="width: 790px;">
+        <div class="border-b-2 border-slate-200 pb-4 mb-6">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">VitalsFlow Pro Clinical Summary Report</h1>
+            <p class="text-xs text-slate-500">Automated Electronic Health Record Export • Generated on <span id="pdfReportGenDate"></span></p>
+        </div>
+        <div class="mb-6 grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-lg">
+            <div><p class="font-bold">Patient Account:</p><p id="pdfPatientEmail"></p></div>
+            <div class="text-right"><p class="font-bold">Classification Framework:</p><p>American Heart Association (AHA) Guidelines</p></div>
+        </div>
+        <table class="w-full text-xs text-left border-collapse">
+            <thead>
+                <tr class="border-b border-slate-300 font-bold bg-slate-100 text-slate-700">
+                    <th class="p-2">Timestamp</th>
+                    <th class="p-2 text-center">Systolic</th>
+                    <th class="p-2 text-center">Diastolic</th>
+                    <th class="p-2 text-center">Pulse</th>
+                    <th class="p-2">Classification</th>
+                    <th class="p-2">Tag</th>
+                    <th class="p-2">Notes</th>
+                </tr>
+            </thead>
+            <tbody id="pdfTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- 1. System Config & Initialization ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBXCbg5rV6htfviOGM6q2oluiagvnLR7VU",
+            authDomain: "smartbp-dd6b8.firebaseapp.com", // Normalized malformed protocol signature
+            projectId: "smartbp-dd6b8",
+            storageBucket: "smartbp-dd6b8.firebasestorage.app",
+            messagingSenderId: "499493479472",
+            appId: "1:499493479472:web:5893a28cfb161f838af9f5",
+            measurementId: "G-0H61CQXD7X"
+        };
+
+        // Initialize App & Services via Compat Layer
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // Application State Engine
+        let currentUser = null;
+        let isSignUpMode = false;
+        let activeRecords = [];
+        let vitalsChartInstance = null;
+        let unbindFirestoreSnapshot = null;
+
+        // Domestic UI Initialization Hooks
+        window.addEventListener('DOMContentLoaded', () => {
+            initSystemTheme();
+            setDefaultDateTime();
+            
+            // Register Reactive Auth State Listener
+            auth.onAuthStateChanged(user => {
+                hideLoading();
+                if (user) {
+                    currentUser = user;
+                    document.getElementById('userDisplayEmail').textContent = user.email;
+                    switchView('dashboard');
+                    syncUserDataRealtime(user.uid);
+                } else {
+                    currentUser = null;
+                    if(unbindFirestoreSnapshot) unbindFirestoreSnapshot();
+                    switchView('auth');
+                    resetEntryForm();
+                }
+            });
+        });
+
+        function showLoading() { document.getElementById('loadingOverlay').classList.remove('hidden-element'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden-element'); }
+
+        function switchView(view) {
+            const authScreen = document.getElementById('authScreen');
+            const dashboardScreen = document.getElementById('dashboardScreen');
+            if (view === 'dashboard') {
+                authScreen.classList.add('hidden-element');
+                dashboardScreen.classList.remove('hidden-element');
+            } else {
+                dashboardScreen.classList.add('hidden-element');
+                authScreen.classList.remove('hidden-element');
+            }
+        }
+
+        function setDefaultDateTime() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('inputTimestamp').value = now.toISOString().slice(0, 16);
+        }
+
+        // --- 2. System Theme Control (Light/Dark) ---
+        function initSystemTheme() {
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                updateThemeToggleIcon(true);
+            } else {
+                document.documentElement.classList.remove('dark');
+                updateThemeToggleIcon(false);
+            }
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeToggleIcon(isDark);
+            if(vitalsChartInstance) renderChartInstance(); // Redraw chart grids for contrast compatibility
+        }
+
+        function updateThemeToggleIcon(isDark) {
+            const icon = document.getElementById('themeIcon');
+            if (isDark) {
+                icon.className = "fa-solid fa-sun";
+            } else {
+                icon.className = "fa-solid fa-moon";
+            }
+        }
+
+        // --- 3. Notification Toast System ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-xl shadow-xl border text-white pointer-events-auto flex items-center gap-3 transform translate-y-2 opacity-0 transition-all duration-300 min-w-[300px]`;
+            
+            let bgClass = "bg-slate-800 border-slate-700";
+            let iconClass = "fa-circle-info text-sky-400";
+            
+            if(type === 'success') { bgClass = "bg-emerald-900/95 border-emerald-700"; iconClass = "fa-circle-check text-emerald-400"; }
+            if(type === 'error') { bgClass = "bg-red-900/95 border-red-700"; iconClass = "fa-triangle-exclamation text-red-400"; }
+            
+            toast.className += ` ${bgClass}`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass} text-lg"></i><div class="text-sm font-medium flex-grow">${message}</div>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => { toast.classList.remove('translate-y-2', 'opacity-0'); }, 10);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => { toast.remove(); }, 300);
+            }, 4000);
+        }
+
+        // --- 4. Firebase Authentication Controller ---
+        function toggleAuthMode() {
+            isSignUpMode = !isSignUpMode;
+            document.getElementById('authTitle').textContent = isSignUpMode ? "Create Your Account" : "Welcome to VitalsFlow Pro";
+            document.getElementById('authSubtitle').textContent = isSignUpMode ? "Register to unlock commercial-grade physiological metrics" : "Sign in to track your cardiovascular clinical metrics";
+            document.getElementById('authSubmitBtn').querySelector('span').textContent = isSignUpMode ? "Register & Setup" : "Sign In";
+            document.getElementById('authToggleText').textContent = isSignUpMode ? "Already registered?" : "Don't have a commercial account?";
+            document.getElementById('authToggleBtn').textContent = isSignUpMode ? "Sign In" : "Create Account";
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            
+            showLoading();
+            if (isSignUpMode) {
+                auth.createUserWithEmailAndPassword(email, password)
+                    .then(() => showToast("Account established successfully.", "success"))
+                    .catch(err => { hideLoading(); showToast(err.message, "error"); });
+            } else {
+                auth.signInWithEmailAndPassword(email, password)
+                    .then(() => showToast("Session signed in securely.", "success"))
+                    .catch(err => { hideLoading(); showToast(err.message, "error"); });
+            }
+        }
+
+        function handleLogout() {
+            showLoading();
+            auth.signOut()
+                .then(() => showToast("Session terminated gracefully.", "success"))
+                .catch(err => { hideLoading(); showToast("Logout failed.", "error"); });
+        }
+
+        // --- 5. AHA Classification Algorithm ---
+        function classifyBloodPressure(systolic, diastolic) {
+            // AHA Classification Framework
+            if (systolic >= 180 || diastolic >= 120) {
+                return { label: "Hypertensive Crisis", color: "bg-red-900/20 text-red-400 border-red-500/40", hex: "#7f1d1d" };
+            } else if (systolic >= 140 || diastolic >= 90) {
+                return { label: "Hypertension Stage 2", color: "bg-orange-600/20 text-orange-400 border-orange-500/40", hex: "#ef4444" };
+            } else if ((systolic >= 130 && systolic <= 139) || (diastolic >= 80 && diastolic <= 89)) {
+                return { label: "Hypertension Stage 1", color: "bg-amber-500/20 text-amber-500 border-amber-500/40", hex: "#f97316" };
+            } else if (systolic >= 120 && systolic < 130 && diastolic < 80) {
+                return { label: "Elevated", color: "bg-yellow-500/20 text-yellow-500 border-yellow-500/40", hex: "#f59e0b" };
+            } else if (systolic < 120 && diastolic < 80) {
+                return { label: "Normal", color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/40", hex: "#10b981" };
+            }
+            return { label: "Unclassified State", color: "bg-slate-500/20 text-slate-400 border-slate-500/40", hex: "#6b7280" };
+        }
+
+        // --- 6. Realtime Synchronization & Ledger Management ---
+        function syncUserDataRealtime(uid) {
+            if(unbindFirestoreSnapshot) unbindFirestoreSnapshot();
+            
+            unbindFirestoreSnapshot = db.collection('vitals')
+                .where('uid', '==', uid)
+                .orderBy('timestamp', 'desc')
+                .onSnapshot(snapshot => {
+                    activeRecords = [];
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        activeRecords.push({ id: doc.id, ...data });
+                    });
+                    processSystemDataMatrix();
+                }, error => {
+                    console.error("Firestore sync context error:", error);
+                    showToast("Error establishing operational real-time sync telemetry.", "error");
+                });
+        }
+
+        function processSystemDataMatrix() {
+            // Quantitative Calculations
+            const total = activeRecords.length;
+            document.getElementById('recordCountBadge').textContent = `${total} Record${total !== 1 ? 's' : ''} Synced`;
+            
+            const emptyState = document.getElementById('tableEmptyState');
+            if (total === 0) {
+                emptyState.classList.remove('hidden-element');
+                document.getElementById('statAvgSys').textContent = '--';
+                document.getElementById('statAvgDia').textContent = '--';
+                document.getElementById('statAvgPulse').textContent = '--';
+                document.getElementById('vitalsTableBody').innerHTML = '';
+                if(vitalsChartInstance) vitalsChartInstance.destroy();
+                return;
+            } else {
+                emptyState.classList.add('hidden-element');
+            }
+
+            let sumSys = 0, sumDia = 0, sumPulse = 0;
+            const tableBody = document.getElementById('vitalsTableBody');
+            let htmlAccumulator = "";
+
+            activeRecords.forEach(rec => {
+                sumSys += rec.systolic;
+                sumDia += rec.diastolic;
+                sumPulse += rec.pulse;
+                
+                const cls = classifyBloodPressure(rec.systolic, rec.diastolic);
+                const displayDate = new Date(rec.timestamp).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+
+                htmlAccumulator += `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-b border-slate-100 dark:border-slate-700/60">
+                        <td class="py-4 px-6 font-medium text-xs whitespace-nowrap">${displayDate}</td>
+                        <td class="py-4 px-6 text-center font-bold tracking-tight text-base"><span class="text-red-500">${rec.systolic}</span><span class="text-slate-300 font-light mx-1">/</span><span class="text-blue-500">${rec.diastolic}</span></td>
+                        <td class="py-4 px-6 text-center font-semibold text-emerald-500"><i class="fa-solid fa-heartbeat text-xs mr-1 animate-pulse"></i>${rec.pulse}</td>
+                        <td class="py-4 px-6"><span class="px-2.5 py-1 text-xs rounded-full font-bold uppercase tracking-wider border ${cls.color}">${cls.label}</span></td>
+                        <td class="py-4 px-6"><span class="text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium px-2 py-0.5 rounded">${escapeHtml(rec.tag)}</span></td>
+                        <td class="py-4 px-6 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate" title="${escapeHtml(rec.notes || '')}">${escapeHtml(rec.notes || '—')}</td>
+                        <td class="py-4 px-6 text-right whitespace-nowrap text-xs">
+                            <button onclick="loadRecordIntoForm('${rec.id}')" class="text-sky-500 hover:text-sky-600 p-1 mr-2 transition-colors" title="Edit Entry"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteRecord('${rec.id}')" class="text-red-400 hover:text-red-600 p-1 transition-colors" title="Delete Entry"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                    </tr>`;
+            });
+
+            tableBody.innerHTML = htmlAccumulator;
+            
+            // Render High Analytics Dashboard Metrics
+            document.getElementById('statAvgSys').textContent = Math.round(sumSys / total);
+            document.getElementById('statAvgDia').textContent = Math.round(sumDia / total);
+            document.getElementById('statAvgPulse').textContent = Math.round(sumPulse / total);
+
+            renderChartInstance();
+        }
+
+        function escapeHtml(str) {
+            if(!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        // --- 7. Chart Data Core Engine (Chart.js) ---
+        function renderChartInstance() {
+            const ctx = document.getElementById('vitalsChart').getContext('2d');
+            if (vitalsChartInstance) vitalsChartInstance.destroy();
+
+            // Native chronologically progressive timeline slice
+            const sortedTimeline = [...activeRecords].sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+            const chartDataLabels = sortedTimeline.map(r => new Date(r.timestamp).toLocaleDateString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}));
+            
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(71, 85, 105, 0.2)' : 'rgba(226, 232, 240, 0.8)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            vitalsChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartDataLabels,
+                    datasets: [
+                        {
+                            label: 'Systolic (mmHg)',
+                            data: sortedTimeline.map(r => r.systolic),
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.05)',
+                            tension: 0.2,
+                            borderWidth: 2.5,
+                            pointRadius: 4,
+                            fill: true
+                        },
+                        {
+                            label: 'Diastolic (mmHg)',
+                            data: sortedTimeline.map(r => r.diastolic),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                            tension: 0.2,
+                            borderWidth: 2.5,
+                            pointRadius: 4,
+                            fill: true
+                        },
+                        {
+                            label: 'Pulse Rate (BPM)',
+                            data: sortedTimeline.map(r => r.pulse),
+                            borderColor: '#10b981',
+                            borderDash: [5, 5],
+                            tension: 0.2,
+                            borderWidth: 1.5,
+                            pointRadius: 2,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: textColor, font: { family: 'Inter', weight: 500 } } },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } },
+                        y: { grid: { color: gridColor }, ticks: { color: textColor } }
+                    }
+                }
+            });
+        }
+
+        // --- 8. Form Operation Mechanics (CRUD Actions) ---
+        function handleEntrySubmit(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const id = document.getElementById('entryId').value;
+            const systolic = parseInt(document.getElementById('inputSystolic').value);
+            const diastolic = parseInt(document.getElementById('inputDiastolic').value);
+            const pulse = parseInt(document.getElementById('inputPulse').value);
+            const timestamp = document.getElementById('inputTimestamp').value;
+            const tag = document.getElementById('inputTag').value;
+            const notes = document.getElementById('inputNotes').value.trim();
+
+            // Pre-flight Verification Validation
+            if (systolic <= diastolic) {
+                showToast("Clinical validation error: Systolic pressure must consistently surpass diastolic thresholds.", "error");
+                return;
+            }
+            if(!timestamp) {
+                showToast("Invalid date timestamp configuration.", "error");
+                return;
+            }
+
+            const dataPayload = {
+                uid: currentUser.uid,
+                systolic, diastolic, pulse, timestamp, tag, notes,
+                updatedAt: new Date().toISOString()
+            };
+
+            showLoading();
+            if (id) {
+                // Perform Update
+                db.collection('vitals').doc(id).update(dataPayload)
+                    .then(() => {
+                        showToast("Diagnostic record streamlined and updated.", "success");
+                        resetEntryForm();
+                    })
+                    .catch(err => { hideLoading(); showToast(err.message, "error"); });
+            } else {
+                // Perform Creation Execution
+                db.collection('vitals').add({
+                    ...dataPayload,
+                    createdAt: new Date().toISOString()
+                })
+                    .then(() => {
+                        showToast("Vitals telemetry saved securely to Firestore cloud infrastructure.", "success");
+                        resetEntryForm();
+                    })
+                    .catch(err => { hideLoading(); showToast(err.message, "error"); });
+            }
+        }
+
+        function loadRecordIntoForm(id) {
+            const record = activeRecords.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('entryId').value = record.id;
+            document.getElementById('inputSystolic').value = record.systolic;
+            document.getElementById('inputDiastolic').value = record.diastolic;
+            document.getElementById('inputPulse').value = record.pulse;
+            document.getElementById('inputTimestamp').value = record.timestamp;
+            document.getElementById('inputTag').value = record.tag;
+            document.getElementById('inputNotes').value = record.notes || '';
+
+            document.getElementById('formActionState').textContent = "EDIT MODE";
+            document.getElementById('submitFormBtn').textContent = "Apply Structural Edit Changes";
+            document.getElementById('cancelEditBtn').classList.remove('hidden-element');
+        }
+
+        function resetEntryForm() {
+            document.getElementById('entryId').value = "";
+            document.getElementById('bpEntryForm').reset();
+            setDefaultDateTime();
+            
+            document.getElementById('formActionState').textContent = "NEW ENTRY";
+            document.getElementById('submitFormBtn').textContent = "Save Session Entry";
+            document.getElementById('cancelEditBtn').classList.add('hidden-element');
+        }
+
+        function deleteRecord(id) {
+            if (confirm("Are you confident you want to purge this specific diagnostic entry permanently from the absolute storage index?")) {
+                showLoading();
+                db.collection('vitals').doc(id).delete()
+                    .then(() => showToast("Record eradicated from server cluster node.", "success"))
+                    .catch(err => { hideLoading(); showToast(err.message, "error"); });
+            }
+        }
+
+        // --- 9. Clinical PDF Compilation Export Module ---
+        function exportToPDF() {
+            if (activeRecords.length === 0) {
+                showToast("Export process halted: No operational metrics history available to frame.", "error");
+                return;
+            }
+            
+            document.getElementById('pdfReportGenDate').textContent = new Date().toLocaleString();
+            document.getElementById('pdfPatientEmail').textContent = currentUser ? currentUser.email : "Unidentified Managed Session User";
+            
+            const pdfTableBody = document.getElementById('pdfTableBody');
+            let rowsHtml = "";
+            
+            // Map records sequentially chronological
+            const chronologicalRecords = [...activeRecords].sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+            chronologicalRecords.forEach(rec => {
+                const cls = classifyBloodPressure(rec.systolic, rec.diastolic);
+                rowsHtml += `
+                    <tr>
+                        <td class="p-2 whitespace-nowrap">${new Date(rec.timestamp).toLocaleString()}</td>
+                        <td class="p-2 text-center font-bold">${rec.systolic}</td>
+                        <td class="p-2 text-center font-bold">${rec.diastolic}</td>
+                        <td class="p-2 text-center">${rec.pulse}</td>
+                        <td class="p-2 font-semibold">${cls.label}</td>
+                        <td class="p-2">${rec.tag}</td>
+                        <td class="p-2 max-w-[200px] break-words">${rec.notes || ''}</td>
+                    </tr>`;
+            });
+            pdfTableBody.innerHTML = rowsHtml;
+
+            const targetElement = document.getElementById('pdfReportWorkspace');
+            targetElement.classList.remove('hidden-element');
+
+            const pdfOptions = {
+                margin:       [0.5, 0.5, 0.5, 0.5],
+                filename:     `Clinical-VitalsFlow-Export-${new Date().toISOString().slice(0,10)}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().set(pdfOptions).from(targetElement).save()
+                .then(() => {
+                    targetElement.classList.add('hidden-element');
+                    showToast("Clinical medical PDF compiled and delivered successfully.", "success");
+                })
+                .catch(err => {
+                    targetElement.classList.add('hidden-element');
+                    showToast("Error processing printing layout engine.", "error");
+                });
+        }
+
+        // --- 10. Data Interoperability Engine (CSV Export / Import Parsing) ---
+        function exportToCSV() {
+            if (activeRecords.length === 0) {
+                showToast("CSV processing cancelled due to empty schema context.", "error");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Timestamp,Systolic,Diastolic,Pulse,Tag,Notes\n";
+
+            activeRecords.forEach(rec => {
+                const cleanNotes = (rec.notes || '').replace(/"/g, '""');
+                csvContent += `"${rec.timestamp}",${rec.systolic},${rec.diastolic},${rec.pulse},"${rec.tag}","${cleanNotes}"\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const downloadAnchor = document.createElement("a");
+            downloadAnchor.setAttribute("href", encodedUri);
+            downloadAnchor.setAttribute("download", `VitalsFlow_Data_Telemetry_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            document.body.removeChild(downloadAnchor);
+            showToast("System metadata flat-file exported to local system.", "success");
+        }
+
+        function importFromCSV(event) {
+            const selectedFile = event.target.files[0];
+            if (!selectedFile || !currentUser) return;
+
+            const fileReader = new FileReader();
+            fileReader.onload = function(e) {
+                const rawText = e.target.result;
+                const rows = rawText.split("\n");
+                
+                // Inspect Structural CSV Headers
+                if(rows.length < 2) {
+                    showToast("CSV validation architecture failed: Missing values context.", "error");
+                    return;
+                }
+
+                showLoading();
+                const writeBatch = db.batch();
+                let entriesQueuedCount = 0;
+
+                for (let i = 1; i < rows.length; i++) {
+                    const rowContent = rows[i].trim();
+                    if (!rowContent) continue;
+
+                    // Regex logic patterns for parsing quoted CSV row values reliably
+                    const splitMatches = rowContent.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || rowContent.split(",");
+                    if (splitMatches.length < 4) continue;
+
+                    const timestamp = splitMatches[0].replace(/"/g, '');
+                    const systolic = parseInt(splitMatches[1]);
+                    const diastolic = parseInt(splitMatches[2]);
+                    const pulse = parseInt(splitMatches[3]);
+                    const tag = splitMatches[4] ? splitMatches[4].replace(/"/g, '') : 'General';
+                    const notes = splitMatches[5] ? splitMatches[5].replace(/"/g, '') : '';
+
+                    if (isNaN(systolic) || isNaN(diastolic) || isNaN(pulse)) continue;
+
+                    const newRef = db.collection('vitals').doc();
+                    writeBatch.set(newRef, {
+                        uid: currentUser.uid,
+                        systolic, diastolic, pulse, timestamp, tag, notes,
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString()
+                    });
+                    entriesQueuedCount++;
+                }
+
+                if (entriesQueuedCount > 0) {
+                    writeBatch.commit()
+                        .then(() => {
+                            showToast(`Batch processing completed. Imported ${entriesQueuedCount} records successfully.`, "success");
+                            document.getElementById('csvFileInput').value = ""; // Clear file selector buffer
+                        })
+                        .catch(err => { hideLoading(); showToast(err.message, "error"); });
+                } else {
+                    hideLoading();
+                    showToast("No valid row patterns identified for structural insertion.", "error");
+                }
+            };
+            fileReader.readAsText(selectedFile);
+        }
+    </script>
+</body>
+</html>
