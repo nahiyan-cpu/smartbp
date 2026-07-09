@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VitalsFlow Pro | Advanced Blood Pressure Analytics</title>
     
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -33,12 +34,16 @@
         }
     </script>
     
+    <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     
+    <!-- html2pdf.js CDN for PDF export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
+    <!-- Firebase v10 Compat SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
@@ -52,13 +57,16 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
 
+    <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 bg-slate-900 z-50 flex flex-col justify-center items-center text-white">
         <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-sky-500 mb-4"></div>
         <p class="text-lg font-semibold tracking-wide">Processing Secure Telemetry...</p>
     </div>
 
+    <!-- Toast Notification Context -->
     <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
 
+    <!-- Auth Screen Container -->
     <div id="authScreen" class="auth-bg min-h-screen flex items-center justify-center p-4 hidden-element">
         <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden p-8 border border-slate-200 dark:border-slate-700 transition-all">
             <div class="text-center mb-8">
@@ -69,6 +77,7 @@
                 <p class="text-slate-500 dark:text-slate-400 text-sm mt-1" id="authSubtitle">Sign in to track your cardiovascular clinical metrics</p>
             </div>
 
+            <!-- Email/Password Form -->
             <form id="authForm" onsubmit="handleAuthSubmit(event)">
                 <div class="space-y-4">
                     <div>
@@ -91,6 +100,7 @@
                 </div>
             </form>
 
+            <!-- Auth Mode Switcher -->
             <div class="mt-6 text-center border-t border-slate-100 dark:border-slate-700 pt-4">
                 <p class="text-sm text-slate-500 dark:text-slate-400">
                     <span id="authToggleText">Don't have a commercial account?</span>
@@ -100,7 +110,9 @@
         </div>
     </div>
 
+    <!-- Premium Dashboard Container -->
     <div id="dashboardScreen" class="hidden-element flex flex-col min-h-screen">
+        <!-- Top App Navbar -->
         <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-40 transition-colors">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -114,13 +126,16 @@
                 </div>
                 
                 <div class="flex items-center gap-4">
+                    <!-- Light/Dark Mode Switcher -->
                     <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all" title="Toggle Theme">
                         <i id="themeIcon" class="fa-solid fa-moon"></i>
                     </button>
+                    <!-- Logged User Banner -->
                     <div class="hidden sm:flex flex-col text-right">
                         <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Active Patient</span>
                         <span id="userDisplayEmail" class="text-sm font-semibold text-slate-700 dark:text-slate-200">user@vitalsflow.com</span>
                     </div>
+                    <!-- Logout -->
                     <button onclick="handleLogout()" class="flex items-center gap-2 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200/60 dark:border-red-900/50 px-4 py-2 rounded-lg font-medium text-sm hover:bg-red-100 dark:hover:bg-red-950/60 transition-all">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i><span class="hidden md:inline">Sign Out</span>
                     </button>
@@ -128,10 +143,13 @@
             </div>
         </header>
 
+        <!-- Main Body Wrapper -->
         <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
             
+            <!-- Entry Row / Analytics Module Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 
+                <!-- Left Input Panel Form -->
                 <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-6">
                     <div class="border-b border-slate-100 dark:border-slate-700 pb-3 flex items-center justify-between">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -199,7 +217,9 @@
                     </form>
                 </div>
 
+                <!-- Right Advanced Trend Analysis Panel -->
                 <div class="lg:col-span-2 flex flex-col gap-6">
+                    <!-- Top Summary Card Analytics Grid -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex items-center justify-between">
                             <div>
@@ -224,6 +244,7 @@
                         </div>
                     </div>
 
+                    <!-- Chart Workspace Element -->
                     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 flex-grow">
                         <div class="flex items-center justify-between mb-4">
                             <h2 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">Hemodynamic Longitudinal Trend</h2>
@@ -236,6 +257,7 @@
                 </div>
             </div>
 
+            <!-- Interoperability Actions Container -->
             <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex flex-wrap gap-4 items-center justify-between">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold text-slate-900 dark:text-white">Interoperability Panel:</span>
@@ -255,6 +277,7 @@
                 </div>
             </div>
 
+            <!-- Comprehensive Patient Historical Metrics Log -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
                 <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
                     <h2 class="text-lg font-bold text-slate-900 dark:text-white">Patient Record Ledger</h2>
@@ -275,7 +298,8 @@
                             </tr>
                         </thead>
                         <tbody id="vitalsTableBody" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
-                            </tbody>
+                            <!-- Injected dynamically via transactional fetches -->
+                        </tbody>
                     </table>
                 </div>
                 
@@ -289,6 +313,7 @@
         </main>
     </div>
 
+    <!-- Hidden Printable Report Target -->
     <div id="pdfReportWorkspace" class="hidden-element p-8 text-slate-900 bg-white" style="width: 790px;">
         <div class="border-b-2 border-slate-200 pb-4 mb-6">
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">VitalsFlow Pro Clinical Summary Report</h1>
@@ -314,6 +339,7 @@
         </table>
     </div>
 
+    <!-- Core Runtime Scripts Configuration -->
     <script>
         // --- 1. System Config & Initialization ---
         const firebaseConfig = {
@@ -486,7 +512,7 @@
             
             try {
                 // Architectural Bypass: Fetch root collection array reference to void indexing crashes
-                const querySnapshot = await db.collection('vitals').get();
+                const querySnapshot = await db.collection('bp_records').get();
 
                 const userRecords = [];
                 querySnapshot.forEach(doc => {
@@ -656,10 +682,10 @@
             
             try {
                 if (id) {
-                    await db.collection('vitals').doc(id).update(dataPayload);
+                    await db.collection('bp_records').doc(id).update(dataPayload);
                     showToast("Diagnostic entry metric synchronized.", "success");
                 } else {
-                    await db.collection('vitals').add({
+                    await db.collection('bp_records').add({
                         ...dataPayload,
                         createdAt: new Date().toISOString()
                     });
@@ -707,7 +733,7 @@
             if (confirm("Are you confident you want to purge this operational diagnostic entry permanently?")) {
                 showLoading();
                 try {
-                    await db.collection('vitals').doc(id).delete();
+                    await db.collection('bp_records').doc(id).delete();
                     showToast("Record purged from cloud infrastructure.", "success");
                     await fetchUserRecordsData(); // Execution Event 3: Immediate dynamic clean refresh
                 } catch (err) {
@@ -829,7 +855,7 @@
 
                         if (isNaN(systolic) || isNaN(diastolic) || isNaN(pulse)) continue;
 
-                        const newRef = db.collection('vitals').doc();
+                        const newRef = db.collection('bp_records').doc();
                         writeBatch.set(newRef, {
                             uid: currentUser.uid,
                             systolic, diastolic, pulse, timestamp, tag, notes,
@@ -850,7 +876,7 @@
                 } catch (err) {
                     console.error(err);
                     showToast("Import transaction processing broke down: " + err.message, "error");
-                } bits {
+                } finally {
                     hideLoading();
                 }
             };
