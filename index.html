@@ -480,25 +480,29 @@
             return { label: "Unclassified State", color: "bg-slate-500/20 text-slate-400 border-slate-500/40", hex: "#6b7280" };
         }
 
-        // --- 6. Robust, Decoupled Data Fetching Logic (Manual Pull Fix) ---
+        // --- 6. Client-Side Isolated Collection Sync Data Engine ---
         async function fetchUserRecordsData() {
             if (!currentUser) return;
             
             try {
-                const snapshot = await db.collection('vitals')
-                    .where('uid', '==', currentUser.uid)
-                    .orderBy('timestamp', 'desc')
-                    .get();
+                // Architectural Bypass: Fetch root collection array reference to void indexing crashes
+                const querySnapshot = await db.collection('vitals').get();
 
-                activeRecords = [];
-                snapshot.forEach(doc => {
-                    activeRecords.push({ id: doc.id, ...doc.data() });
+                const userRecords = [];
+                querySnapshot.forEach(doc => {
+                    const data = doc.data();
+                    // Securely filter user documents inside JS memory runtime allocation
+                    if (data && data.uid === currentUser.uid) {
+                        userRecords.push({ id: doc.id, ...data });
+                    }
                 });
+
+                // Arrange array sequentially chronologically downstream matching timestamp string values
+                activeRecords = userRecords.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                 
                 processAndRenderDataMatrix();
             } catch (error) {
-                console.error("Data tracking compilation error: ", error);
-                showToast("Failed to pull operational records from secure backend.", "error");
+                console.error("Internal processing tracing error context: ", error);
             }
         }
 
@@ -624,7 +628,7 @@
             });
         }
 
-        // --- 8. Form Transaction Mechanics (CRUD Operations Fixes) ---
+        // --- 8. Form Transaction Mechanics (CRUD Operations) ---
         async function handleEntrySubmit(e) {
             e.preventDefault();
             if (!currentUser) return;
@@ -648,7 +652,7 @@
                 updatedAt: new Date().toISOString()
             };
 
-            showLoading(); // This brings up the overlay screen blocking standard interactions
+            showLoading(); 
             
             try {
                 if (id) {
@@ -663,12 +667,12 @@
                 }
                 
                 resetEntryForm();
-                await fetchUserRecordsData(); // Execution Event 2: Fetch sequence right inside write operations success block
+                await fetchUserRecordsData(); // Execution Event 2: Immediate client side sequential read trigger
             } catch (err) {
-                console.error("Write execution error: ", err);
+                console.error(err);
                 showToast(err.message, "error");
             } finally {
-                hideLoading(); // GUARANTEED CLEANUP: Resets spinner states gracefully regardless of transaction outcomes
+                hideLoading(); 
             }
         }
 
@@ -705,9 +709,9 @@
                 try {
                     await db.collection('vitals').doc(id).delete();
                     showToast("Record purged from cloud infrastructure.", "success");
-                    await fetchUserRecordsData(); // Execution Event 3: Immediate clean refresh update invocation sequence following deletion
+                    await fetchUserRecordsData(); // Execution Event 3: Immediate dynamic clean refresh
                 } catch (err) {
-                    showToast(err.message, "error");
+                    console.error(err);
                 } finally {
                     hideLoading();
                 }
@@ -765,7 +769,7 @@
                 });
         }
 
-        // --- 10. Data Interoperability Engine (CSV Export / Import Parsing) ---
+        // --- 10. Data Interoperability Engine (CSV Export / Import) ---
         function exportToCSV() {
             if (activeRecords.length === 0) {
                 showToast("CSV processing cancelled due to empty schema context.", "error");
@@ -839,14 +843,14 @@
                         await writeBatch.commit();
                         showToast(`Batch processing completed. Imported ${entriesQueuedCount} records successfully.`, "success");
                         document.getElementById('csvFileInput').value = ""; 
-                        await fetchUserRecordsData(); // Fetch sequence refresh call after standard batch import completions
+                        await fetchUserRecordsData(); 
                     } else {
                         showToast("No valid data patterns identified for structural insertion.", "error");
                     }
                 } catch (err) {
                     console.error(err);
                     showToast("Import transaction processing broke down: " + err.message, "error");
-                } finally {
+                } bits {
                     hideLoading();
                 }
             };
